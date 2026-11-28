@@ -1,5 +1,5 @@
 """
-Modul för statistiska analyser av hälsodatasetet.
+Modul för statistiska analyser av hälsodatasetet
 """
 
 import pandas as pd
@@ -8,16 +8,13 @@ from scipy import stats
 
 class HealthAnalyzer:
     """
-    Utför statistiska analyser av hälsodatasetet.
+    Utför statistiska analyser av hälsodatasetet
     """
 
-    def __init__(self, data: pd.DataFrame):
-        """
-        Sparar datasetet som ska analyseras.
-
-        data : pd.DataFrame
-            Datasetet med hälsodata.
-        """
+    def __init__(
+        self,
+        data: pd.DataFrame
+    ):
         self.data = data
 
     def descriptive_statistics(
@@ -25,13 +22,19 @@ class HealthAnalyzer:
         columns: list[str]
     ) -> pd.DataFrame:
         """
-        Beräknar medelvärde, median, minimum och maximum.
+        Beräkna beskrivande statistik för valda kolumner.
 
-        Returnerar en tabell med de statistiska resultaten.
+        
         """
+
         statistics_table = (
             self.data[columns]
-            .agg(["mean", "median", "min", "max"])
+            .agg([
+                "mean",
+                "median",
+                "min",
+                "max"
+            ])
             .T
             .round(2)
         )
@@ -51,8 +54,22 @@ class HealthAnalyzer:
         group_column: str
     ) -> pd.Series:
         """
-        Beräknar medelvärdet för varje grupp.
+        Beräkna medelvärdet av en variabel för varje grupp.
+
+        Parameters
+        ----------
+        value_column : str
+            Den numeriska variabel som ska analyseras.
+
+        group_column : str
+            Variabeln som delar upp deltagarna i grupper.
+
+        Returns
+        -------
+        pd.Series
+            Medelvärdet för varje grupp.
         """
+
         group_means = (
             self.data
             .groupby(group_column)[value_column]
@@ -74,24 +91,25 @@ class HealthAnalyzer:
         """
         Genomför ett Welch t-test mellan två oberoende grupper.
 
-        Returnerar en dictionary med testets t-värde,
-        p-värde och statistiska beslut.
+        Returns t-värde, p-värde och statistiska beslut.
         """
 
-        # Hämta värden för den första gruppen.
+        # Hämta värdena för den första gruppen.
         first_group_values = self.data.loc[
             self.data[group_column] == first_group,
             value_column
         ].dropna()
 
-        # Hämta värden för den andra gruppen.
+        # Hämta värdena för den andra gruppen.
         second_group_values = self.data.loc[
             self.data[group_column] == second_group,
             value_column
         ].dropna()
 
         # Genomför Welch t-test.
-        # equal_var=False betyder att lika varians inte antas.
+        #
+        # equal_var=False betyder att modellen inte antar
+        # att grupperna har samma varians.
         test_result = stats.ttest_ind(
             first_group_values,
             second_group_values,
@@ -99,10 +117,10 @@ class HealthAnalyzer:
             alternative=alternative
         )
 
-        # Resultatet är statistiskt signifikant när p-värdet
-        # är lägre än den valda signifikansnivån.
+        # Kontrollera om p-värdet är mindre än signifikansnivån.
         is_significant = (
-            test_result.pvalue < significance_level
+            test_result.pvalue
+            < significance_level
         )
 
         if is_significant:
@@ -111,6 +129,12 @@ class HealthAnalyzer:
             decision = "H₀ kan inte förkastas"
 
         return {
+            "value_column": value_column,
+            "group_column": group_column,
+            "first_group": first_group,
+            "second_group": second_group,
+            "number_first_group": len(first_group_values),
+            "number_second_group": len(second_group_values),
             "t_statistic": test_result.statistic,
             "p_value": test_result.pvalue,
             "significance_level": significance_level,

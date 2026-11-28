@@ -379,3 +379,96 @@ class HealthVisualizer:
         fig.tight_layout()
 
         return fig, axes
+    def plot_model_comparison(
+        self,
+        simple_result: dict,
+        multiple_result: dict
+    ):
+        """
+        Jämför enkel och multipel linjär regression med R² och MAE.
+        """
+
+        model_names = [
+            "Enkel linjär regression",
+            "Multipel linjär regression"
+        ]
+
+        r_squared_values = [
+            simple_result["r_squared"],
+            multiple_result["r_squared"]
+        ]
+
+        mae_values = [
+            simple_result["mean_absolute_error"],
+            multiple_result["mean_absolute_error"]
+        ]
+
+        fig, axes = plt.subplots(
+            nrows=1,
+            ncols=2,
+            figsize=(12, 5)
+        )
+
+        # Diagram 1: R² – högre värde är bättre.
+        r_squared_bars = axes[0].bar(
+            model_names,
+            r_squared_values,
+            color=["#9ecae1", "#4292c6"]
+        )
+
+        axes[0].set_title("Jämförelse av R²")
+        axes[0].set_ylabel("R²")
+        axes[0].set_ylim(
+            0,
+            max(r_squared_values) + 0.15
+        )
+        axes[0].tick_params(
+            axis="x",
+            rotation=10
+        )
+
+        axes[0].bar_label(
+            r_squared_bars,
+            labels=[
+                f"{value:.3f}"
+                for value in r_squared_values
+            ],
+            padding=3
+        )
+
+        # Diagram 2: MAE – lägre värde är bättre.
+        mae_bars = axes[1].bar(
+            model_names,
+            mae_values,
+            color=["#fdbb84", "#e34a33"]
+        )
+
+        axes[1].set_title("Jämförelse av MAE")
+        axes[1].set_ylabel("MAE (mmHg)")
+        axes[1].set_ylim(
+            0,
+            max(mae_values) + 2
+        )
+        axes[1].tick_params(
+            axis="x",
+            rotation=10
+        )
+
+        axes[1].bar_label(
+            mae_bars,
+            labels=[
+                f"{value:.2f}"
+                for value in mae_values
+            ],
+            padding=3
+        )
+
+        fig.suptitle(
+            "Jämförelse mellan regressionsmodeller",
+            fontsize=14,
+            fontweight="bold"
+        )
+
+        fig.tight_layout()
+
+        return fig, axes

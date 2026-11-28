@@ -1,5 +1,5 @@
 """
-Modul för regressionsanalys av systoliskt blodtryck.
+Modul för enkla och multipla regressionsmodeller.
 """
 
 import pandas as pd
@@ -20,17 +20,28 @@ class BloodPressureModel:
         random_state: int = 42
     ):
         """
-        Sparar datasetet och skapar regressionsmodellen.
+        Spara datasetet och seed-värdet.
 
+        Parameters
+        ----------
         data : pd.DataFrame
-            Datasetet med hälsodata.
+            Datasetet som ska användas av modellerna.
 
         random_state : int
-            Seed för reproducerbar uppdelning av data.
+            Seed-värde som gör uppdelningen reproducerbar.
         """
+
         self.data = data
         self.random_state = random_state
-        self.model = LinearRegression()
+
+        # Modell för enkel linjär regression.
+        self.simple_model = LinearRegression()
+
+        # Modell för multipel linjär regression.
+        self.multiple_model = LinearRegression()
+
+        # Behålls för att den befintliga regressionsgrafen ska fungera.
+        self.model = self.simple_model
 
     def simple_regression(
         self,
@@ -41,28 +52,47 @@ class BloodPressureModel:
         """
         Genomför en enkel linjär regression.
 
-        Returnerar koefficient, intercept, R² och MAE.
+        Modellen använder en förklarande variabel för att
+        förutsäga en målvariabel.
+
+        Parameters
+        ----------
+        feature_column : str
+            Variabeln som används för att göra förutsägelsen.
+
+        target_column : str
+            Variabeln som modellen ska förutsäga.
+
+        test_size : float
+            Andelen data som används som testdata.
+
+        Returns
+        -------
+        dict
+            Modellens koefficient, intercept, R² och MAE.
         """
 
-        # Skapa ett mindre dataset med kolumnerna
-        # som används i regressionen.
-        regression_data = (
+        # Behåll bara de kolumner som modellen behöver.
+        model_data = (
             self.data[
-                [feature_column, target_column]
+                [
+                    feature_column,
+                    target_column
+                ]
             ]
             .dropna()
         )
 
-        # X innehåller den förklarande variabeln.
+        # X innehåller modellens förklarande variabel.
         #
         # Dubbla hakparenteser används eftersom scikit-learn
-        # förväntar sig en tvådimensionell matris.
-        x_values = regression_data[[feature_column]]
+        # förväntar sig en tabell med rader och kolumner.
+        x_values = model_data[[feature_column]]
 
-        # y innehåller målvariabeln.
-        y_values = regression_data[target_column]
+        # y innehåller variabeln som ska förutsägas.
+        y_values = model_data[target_column]
 
-        # Dela upp observationerna i träningsdata och testdata.
+        # Dela upp datasetet i träningsdata och testdata.
         (
             x_train,
             x_test,
@@ -75,39 +105,36 @@ class BloodPressureModel:
             random_state=self.random_state
         )
 
-        # Träna regressionsmodellen på träningsdata.
-        #
-        # Här beräknar modellen bland annat koefficienten
-        # och interceptet.
-        self.model.fit(
+        # Träna den enkla regressionsmodellen.
+        self.simple_model.fit(
             x_train,
             y_train
         )
 
-        # Prediktera blodtryck för testobservationerna.
-        predictions = self.model.predict(x_test)
+        # Använd modellen för att förutsäga testvärden.
+        predicted_values = self.simple_model.predict(
+            x_test
+        )
 
-        # R² visar hur stor del av variationen i testdata
-        # som modellen kan förklara.
-        r_squared = self.model.score(
+        # Beräkna R² för testdata.
+        r_squared = self.simple_model.score(
             x_test,
             y_test
         )
 
-        # MAE visar det genomsnittliga absoluta felet
-        # mellan observerat och predikterat blodtryck.
-        mean_error = mean_absolute_error(
+        # Beräkna genomsnittligt absolut fel.
+        mean_absolute_error_value = mean_absolute_error(
             y_test,
-            predictions
+            predicted_values
         )
 
-        # Koefficienten beräknades när fit() kördes.
-        coefficient = self.model.coef_[0]
+        # Hämta modellens koefficient och intercept.
+        coefficient = self.simple_model.coef_[0]
+        intercept = self.simple_model.intercept_
 
-        # Interceptet beräknades också när fit() kördes.
-        intercept = self.model.intercept_
+        # Den befintliga regressionsgrafen använder self.model.
+        self.model = self.simple_model
 
-        # Skicka resultaten tillbaka till notebooken.
         return {
             "feature_column": feature_column,
             "target_column": target_column,
@@ -118,5 +145,109 @@ class BloodPressureModel:
             "coefficient": coefficient,
             "intercept": intercept,
             "r_squared": r_squared,
-            "mean_absolute_error": mean_error
+            "mean_absolute_error": mean_absolute_error_value
+        }
+
+    def multiple_regression(
+        self,
+        feature_columns: list[str],
+        target_column: str = "systolic_bp",
+        test_size: float = 0.20
+    ) -> dict:
+        """
+        Genomför en multipel linjär regression.
+
+        Modellen använder flera förklarande variabler för att
+        förutsäga en målvariabel.
+
+        Parameters
+        ----------
+        feature_columns : list[str]
+            Variablerna som används för att göra förutsägelsen.
+
+        target_column : str
+            Variabeln som modellen ska förutsäga.
+
+        test_size : float
+            Andelen data som används som testdata.
+
+        Returns
+        -------
+        dict
+            Modellens koefficienter, intercept, R² och MAE.
+        """
+
+        # Skapa en lista med alla kolumner som behövs.
+        required_columns = (
+            feature_columns
+            + [target_column]
+        )
+
+        # Ta bort rader med saknade värden i modellens kolumner.
+        model_data = (
+            self.data[required_columns]
+            .dropna()
+        )
+
+        # X innehåller flera förklarande variabler.
+        x_values = model_data[feature_columns]
+
+        # y innehåller variabeln som ska förutsägas.
+        y_values = model_data[target_column]
+
+        # Dela upp data i träningsdata och testdata.
+        (
+            x_train,
+            x_test,
+            y_train,
+            y_test
+        ) = train_test_split(
+            x_values,
+            y_values,
+            test_size=test_size,
+            random_state=self.random_state
+        )
+
+        # Träna den multipla regressionsmodellen.
+        self.multiple_model.fit(
+            x_train,
+            y_train
+        )
+
+        # Gör förutsägelser för testdata.
+        predicted_values = self.multiple_model.predict(
+            x_test
+        )
+
+        # Beräkna R² för testdata.
+        r_squared = self.multiple_model.score(
+            x_test,
+            y_test
+        )
+
+        # Beräkna genomsnittligt absolut fel.
+        mean_absolute_error_value = mean_absolute_error(
+            y_test,
+            predicted_values
+        )
+
+        # Koppla varje variabel till sin beräknade koefficient.
+        coefficients = dict(
+            zip(
+                feature_columns,
+                self.multiple_model.coef_
+            )
+        )
+
+        return {
+            "feature_columns": feature_columns,
+            "target_column": target_column,
+            "test_size": test_size,
+            "random_state": self.random_state,
+            "number_train": len(x_train),
+            "number_test": len(x_test),
+            "coefficients": coefficients,
+            "intercept": self.multiple_model.intercept_,
+            "r_squared": r_squared,
+            "mean_absolute_error": mean_absolute_error_value
         }
