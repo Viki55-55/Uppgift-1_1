@@ -1,23 +1,30 @@
-# Hälsodata – statistisk analys
+## Projektbeskrivning 
+Den här projektet analyserar ett begränsat urval av data som innehåller flera faktorer som systoliskt blodtryck, rökstatus, ålder, vikt och kolesterol. 
+Projektet består av två delar där i första delen används basfunktioner och statistiska metoder och in adra delen analysen genomförs med objektorienterad programmering, Welch t-test, Linear Regression. 
 
-Analys och statistika kalkyleringar, grafer - 6 stycken, simulering och power, hypotesprövning - nollhypotes och alternativ.
+## Syfte 
+Syftet är att: 
+-analysera hälsodata 
+-genomföra hypotesprövning 
+-jämföra statistiska modeller 
+-visualisera resultat 
 
-## Projektstruktur
 
-```text
-health-analysis-project/
-├── data/
-│   └── health_study_dataset.csv  
-├── notebooks/
-│   └── del1_analysis.ipynb
-├── src/
-│   ├── __init__.py
-│   └── health_analyzer.py
-├── del2_pipeline.py
-├── requirements.txt
-└── README.md
-```
+## Frågor analsyrade i projektet 
 
-Programmet bygger grader för data visualisering - 6 stycken.
 
-Sedan skapas Nollhypes och alternativ som körs och sedan räknas också power.
+1. Har rökare högre medel värde av blodtryck än icke-rökare? 
+2. Hur påverkar ålder på blodtrycket? 
+3. Hur påverkar ålder, vikt och kolesterol på blodtrycket ? 
+Följande klasser ingår i projektet: 
+
+HealthDataManager - läsa in dataset, bas funktioner 
+HealthAnalyzer - genomför  statistiks analys samt kör en Welch t-test. 
+BloodPressureModel - klassen som ansvara för linjär regression - både enkel och multipel 
+HealthVisualizer - klassen för visualizering av data 
+
+Motiveringen till metodvalet: 
+
+- Ett ensidigt Welch t-test används eftersom det passar till data från olika grupper - i det här fallet rökare och icke rökare. 
+Resultatet visar p-värdet = 0,326 som är större än signifikans 0,05 och nollhypotesen kan inte därmed förkastas. 
+Enkel linjär regression och Multipel linjär regression används för att validera om ålder eller en kombination av ålder, vikt och kolesterål påverkar blodtryck. Resultaten av analysen visar att det finns en samband mellan dessa värden men inte tillräkligt för att stödja hypotesen att dessa variabler har påverkan på blodtryck. 
