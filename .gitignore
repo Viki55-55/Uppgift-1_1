@@ -5,4 +5,9 @@ __pycache__/
 *.pyc
 .DS_Store
 git add .gitignore
-git add health_study_dataset.csv
+
+# Ignorera alla CSV-filer som standard.
+*.csv
+
+# Behåll projektets dataset för reproducerbarhet.
+!data/health_study_dataset.csv

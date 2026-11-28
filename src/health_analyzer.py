@@ -1,97 +1,120 @@
-from __future__ import annotations
+"""
+Modul för statistiska analyser av hälsodatasetet.
+"""
 
-import numpy as np
 import pandas as pd
 from scipy import stats
-from sklearn.linear_model import LinearRegression
 
 
 class HealthAnalyzer:
-    """Samlar de viktigaste analyserna för hälsodatasetet.
-
-    Klassen gör att vi slipper upprepa kod. När ett DataFrame-objekt har
-    skickats in kan samma objekt användas för statistik, simulering,
-    konfidensintervall, hypotesprov och regression.
+    """
+    Utför statistiska analyser av hälsodatasetet.
     """
 
-    def __init__(self, data: pd.DataFrame, seed: int = 42):
-        # copy() skyddar originaldata från oavsiktliga ändringar.
-        self.data = data.copy()
-        # En fast seed gör att simuleringarna går att återskapa.
-        self.rng = np.random.default_rng(seed)
-
-    def descriptive_statistics(self, columns: list[str]) -> pd.DataFrame:
-        """Returnerar medelvärde, median, min och max för valda kolumner."""
-        return self.data[columns].agg(["mean", "median", "min", "max"]).T
-
-    def disease_share(self, disease_col: str = "disease") -> float:
-        """Beräknar andelen ettor i en binär sjukdomskolumn."""
-        return float(self.data[disease_col].mean())
-
-    def binary_column(self, column: str) -> pd.Series:
-        """Gör om vanliga Ja/Nej-värden till 1/0.
-
-        Datasetets smoker-kolumn innehåller 'Yes' och 'No'. Metoden fungerar
-        även om en kolumn redan består av 1 och 0.
+    def __init__(self, data: pd.DataFrame):
         """
-        values = self.data[column]
-        if pd.api.types.is_numeric_dtype(values):
-            return values.astype(float)
-        mapping = {"yes": 1, "no": 0, "ja": 1, "nej": 0}
-        converted = values.astype(str).str.strip().str.lower().map(mapping)
-        if converted.isna().any():
-            raise ValueError(f"Kolumnen {column!r} innehåller oväntade värden.")
-        return converted
+        Sparar datasetet som ska analyseras.
 
-    def simulate_disease(self, n: int = 1000, disease_col: str = "disease") -> np.ndarray:
-        """Simulerar n personer med samma sjukdomssannolikhet som i data."""
-        p = self.disease_share(disease_col)
-        return self.rng.binomial(1, p, size=n)
+        data : pd.DataFrame
+            Datasetet med hälsodata.
+        """
+        self.data = data
 
-    def normal_ci(self, column: str, confidence: float = 0.95) -> tuple[float, float]:
-        """Beräknar konfidensintervall för medelvärdet med normalapproximation."""
-        values = self.data[column].dropna().to_numpy()
-        mean = values.mean()
-        se = stats.sem(values)
-        z = stats.norm.ppf(1 - (1 - confidence) / 2)
-        return float(mean - z * se), float(mean + z * se)
+    def descriptive_statistics(
+        self,
+        columns: list[str]
+    ) -> pd.DataFrame:
+        """
+        Beräknar medelvärde, median, minimum och maximum.
 
-    def bootstrap_ci(
-        self, column: str, confidence: float = 0.95, n_boot: int = 10_000
-    ) -> tuple[float, float]:
-        """Beräknar ett percentilbaserat bootstrapintervall för medelvärdet."""
-        values = self.data[column].dropna().to_numpy()
-        boot_means = np.empty(n_boot)
-        for i in range(n_boot):
-            boot_means[i] = self.rng.choice(values, size=len(values), replace=True).mean()
-        alpha = 1 - confidence
-        low, high = np.quantile(boot_means, [alpha / 2, 1 - alpha / 2])
-        return float(low), float(high)
+        Returnerar en tabell med de statistiska resultaten.
+        """
+        statistics_table = (
+            self.data[columns]
+            .agg(["mean", "median", "min", "max"])
+            .T
+            .round(2)
+        )
 
-    def smokers_vs_nonsmokers(
-        self, smoker_col: str = "smoker", bp_col: str = "systolic_bp"
-    ) -> dict[str, float]:
-        """Jämför blodtryck med ett ensidigt Welch-test."""
-        smoker_binary = self.binary_column(smoker_col)
-        smokers = self.data.loc[smoker_binary == 1, bp_col].dropna()
-        nonsmokers = self.data.loc[smoker_binary == 0, bp_col].dropna()
-        # Welch-test: kräver inte samma varians i grupperna.
-        result = stats.ttest_ind(smokers, nonsmokers, equal_var=False, alternative="greater")
+        statistics_table.columns = [
+            "Medelvärde",
+            "Median",
+            "Minimum",
+            "Maximum"
+        ]
+
+        return statistics_table
+
+    def mean_by_group(
+        self,
+        value_column: str,
+        group_column: str
+    ) -> pd.Series:
+        """
+        Beräknar medelvärdet för varje grupp.
+        """
+        group_means = (
+            self.data
+            .groupby(group_column)[value_column]
+            .mean()
+            .round(2)
+        )
+
+        return group_means
+
+    def welch_t_test(
+        self,
+        value_column: str,
+        group_column: str,
+        first_group,
+        second_group,
+        significance_level: float = 0.05,
+        alternative: str = "greater"
+    ) -> dict:
+        """
+        Genomför ett Welch t-test mellan två oberoende grupper.
+
+        Returnerar en dictionary med testets t-värde,
+        p-värde och statistiska beslut.
+        """
+
+        # Hämta värden för den första gruppen.
+        first_group_values = self.data.loc[
+            self.data[group_column] == first_group,
+            value_column
+        ].dropna()
+
+        # Hämta värden för den andra gruppen.
+        second_group_values = self.data.loc[
+            self.data[group_column] == second_group,
+            value_column
+        ].dropna()
+
+        # Genomför Welch t-test.
+        # equal_var=False betyder att lika varians inte antas.
+        test_result = stats.ttest_ind(
+            first_group_values,
+            second_group_values,
+            equal_var=False,
+            alternative=alternative
+        )
+
+        # Resultatet är statistiskt signifikant när p-värdet
+        # är lägre än den valda signifikansnivån.
+        is_significant = (
+            test_result.pvalue < significance_level
+        )
+
+        if is_significant:
+            decision = "Förkasta H₀"
+        else:
+            decision = "H₀ kan inte förkastas"
+
         return {
-            "mean_smokers": float(smokers.mean()),
-            "mean_nonsmokers": float(nonsmokers.mean()),
-            "effect": float(smokers.mean() - nonsmokers.mean()),
-            "t_statistic": float(result.statistic),
-            "p_value": float(result.pvalue),
+            "t_statistic": test_result.statistic,
+            "p_value": test_result.pvalue,
+            "significance_level": significance_level,
+            "alternative": alternative,
+            "is_significant": is_significant,
+            "decision": decision
         }
-
-    def linear_regression(
-        self, predictors: list[str], target: str = "systolic_bp"
-    ) -> tuple[LinearRegression, float]:
-        """Tränar en enkel linjär modell och returnerar modellen samt R²."""
-        clean = self.data[predictors + [target]].dropna()
-        x = clean[predictors].to_numpy()
-        y = clean[target].to_numpy()
-        model = LinearRegression().fit(x, y)
-        return model, float(model.score(x, y))
-
